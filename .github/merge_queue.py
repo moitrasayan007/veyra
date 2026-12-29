@@ -6,7 +6,11 @@ import subprocess
 import sys
 
 REPO = "moitrasayan007/veyra"
-CHECKS = {"test (3.9)", "test (3.12)", "test (3.13)"}
+CHECKS = {
+    "Compatibility · Python 3.9",
+    "Train & Generate · Python 3.12",
+    "Interpreter · Python 3.13",
+}
 HOLDS = {"do-not-merge", "do-not-merge/hold", "do-not-merge/work-in-progress"}
 
 # Keep the list query small. Look up the live decision, labels, protections

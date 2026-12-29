@@ -20,10 +20,10 @@ class TideTests(unittest.TestCase):
         result, title, summary = tide.report(pr)
         self.assertEqual(result, "neutral")
         self.assertIn("Changes requested", title)
-        self.assertIn("test (3.12) — SUCCESS", summary)
+        self.assertIn("Train & Generate · Python 3.12 — SUCCESS", summary)
         pr["reviewDecision"] = "APPROVED"
         runs = pr["commits"]["nodes"][0]["commit"]["statusCheckRollup"]["contexts"]["nodes"]
-        runs.append({"name": "Tide", "conclusion": "NEUTRAL", "status": "COMPLETED"})
+        runs.append({"name": "Merge Readiness", "conclusion": "NEUTRAL", "status": "COMPLETED"})
         self.assertEqual(tide.report(pr)[0], "success")
         pr["labels"]["nodes"].append({"name": "do-not-merge/hold"})
         self.assertIn("On hold", tide.report(pr)[1])
@@ -40,6 +40,8 @@ class TideTests(unittest.TestCase):
         self.assertEqual(api.call_count, 1)
         tide.publish(4, pr, True)
         self.assertEqual(api.call_args.args[:3], ("--method", "PATCH", f"repos/{tide.REPO}/check-runs/99"))
+        self.assertIn("name=Merge Readiness", api.call_args.args)
+        check["name"] = "Merge Readiness"
         check["conclusion"] = "success"
         check["output"]["summary"] = tide.report(pr)[2]
         api.reset_mock()
@@ -51,7 +53,7 @@ class TideTests(unittest.TestCase):
             args = api.call_args.args
             self.assertEqual(args[:3], ("--method", "POST", f"repos/{tide.REPO}/check-runs"))
             self.assertIn(f"head_sha={sha}", args)
-            self.assertIn("name=Tide", args)
+            self.assertIn("name=Merge Readiness", args)
             self.assertIn("conclusion=success", args)
 
     @patch("builtins.print")

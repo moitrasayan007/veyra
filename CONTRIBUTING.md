@@ -78,7 +78,9 @@ Veyra uses the [Apache License 2.0](LICENSE). Contribute work you have the right
 
 ## Review and merge
 
-The [Tests workflow](.github/workflows/test.yml) runs the full suite and CLI checks on Python 3.9, 3.12 and 3.13. The 3.12 job also trains and samples the character model. GitHub may ask a maintainer to inspect a first-time contributor's changes and approve the run. Approving the run is separate from approving the code.
+[Veyra CI](.github/workflows/test.yml) runs the full suite and CLI checks in three required jobs. **Compatibility · Python 3.9** covers the oldest supported version. **Train & Generate · Python 3.12** also trains and samples the character model. **Interpreter · Python 3.13** verifies the runtime on Python 3.13.
+
+**Queue Preview** validates changes to the merge automation in read-only mode. GitHub may ask a maintainer to inspect a first-time contributor's changes and approve the run. Approving the run is separate from approving the code.
 
 The [merge controller](.github/merge_queue.py) follows a policy inspired by [Istio's Tide configuration](https://github.com/istio/test-infra/blob/master/prow/aws/config.yaml). It runs on GitHub Actions. A normal contributor PR into `main` qualifies when it meets all of these conditions.
 
@@ -86,7 +88,7 @@ The [merge controller](.github/merge_queue.py) follows a policy inspired by [Ist
 - All three GitHub Actions tests succeeded for the current head. The branch is up to date, mergeable and free of unresolved review conversations.
 - It has none of the following labels. `do-not-merge`, `do-not-merge/hold`, `do-not-merge/work-in-progress`. Add a hold before approving to pause a change. Remove the label to resume.
 
-Open the PR’s **Checks** tab and select **Tide** for the queue decision on the current commit. A neutral result describes why the PR is waiting. A green result means it was eligible when checked. This informational check is separate from the required tests. The [status workflow](.github/workflows/tide.yml) runs on trusted code from main and refreshes open PRs after test, review and queue events. It cannot merge changes. This is Veyra’s own GitHub Actions implementation.
+Open the PR’s **Checks** tab and select **Merge Readiness** for the queue decision on the current commit. A neutral result describes why the PR is waiting. A green result means it was eligible when checked. This informational check is separate from the required tests. The [status workflow](.github/workflows/tide.yml) runs on trusted code from main and refreshes open PRs after test, review and queue events. It cannot merge changes. This is Veyra’s own GitHub Actions implementation.
 
 The queue checks after tests, approval signals and hold removal. It also retries at minutes 17 and 47 of each hour. Each run squash-merges at most one PR, choosing the oldest eligible one. If another change lands first, use **Update branch**, wait for fresh tests and check the review status. The controller never writes to contributor branches.
 

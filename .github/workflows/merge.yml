@@ -1,7 +1,7 @@
 name: Merge queue
 on:
   workflow_run:
-    workflows: [Tests, Review signal]
+    workflows: [Veyra CI, Review signal]
     types: [completed]
   workflow_dispatch:
     inputs:

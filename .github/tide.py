@@ -1,4 +1,4 @@
-"""Show a non-blocking Tide check on the commit each contributor submitted."""
+"""Show a non-blocking merge readiness check on the commit each contributor submitted."""
 
 import os
 from pathlib import Path
@@ -10,6 +10,7 @@ queue = runpy.run_path(str(Path(__file__).with_name("merge_queue.py")))
 api = queue["api"]
 REPO = queue["REPO"]
 CHECKS = queue["CHECKS"]
+NAME = "Merge Readiness"
 
 
 def report(pr):
@@ -55,18 +56,19 @@ def publish(number, pr, write):
     sha = pr["headRefOid"]
     conclusion, title, summary = report(pr)
     print(f"#{number} {sha[:10]} — {title}")
+    # Preserve the external ID to rename our existing check in place.
     key = f"veyra-tide-pr-{number}"
-    runs = api(f"repos/{REPO}/commits/{sha}/check-runs?check_name=Tide&filter=latest")
+    runs = api(f"repos/{REPO}/commits/{sha}/check-runs?filter=latest&per_page=100")
     existing = next((run for run in runs["check_runs"]
                      if run.get("external_id") == key and run["app"]["id"] == 15368
-                     and run["name"] == "Tide" and run["head_sha"] == sha), None)
+                     and run["name"] in (NAME, "Tide") and run["head_sha"] == sha), None)
     if not write:
         return
     path = f"repos/{REPO}/check-runs"
-    fields = ["-f", "name=Tide", "-f", "status=completed", "-f", f"conclusion={conclusion}",
+    fields = ["-f", f"name={NAME}", "-f", "status=completed", "-f", f"conclusion={conclusion}",
               "-f", f"output[title]={title}", "-f", f"output[summary]={summary}"]
     if existing:
-        if (existing.get("conclusion") == conclusion and
+        if (existing["name"] == NAME and existing.get("conclusion") == conclusion and
                 existing["output"].get("summary") == summary):
             return
         api("--method", "PATCH", f"{path}/{int(existing['id'])}", *fields)

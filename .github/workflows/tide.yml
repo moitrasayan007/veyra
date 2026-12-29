@@ -1,7 +1,7 @@
-name: Tide status
+name: Merge reporting
 on:
   workflow_run:
-    workflows: [Tests, Review signal, Merge queue]
+    workflows: [Veyra CI, Review signal, Merge queue]
     types: [requested, completed]
   workflow_dispatch:
   push:
@@ -38,7 +38,7 @@ jobs:
             .github/merge_queue.py
             .github/tide.py
           sparse-checkout-cone-mode: false
-      - name: Publish Tide on each open PR head
+      - name: Publish Merge Readiness on open PRs
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 -I .github/tide.py --publish

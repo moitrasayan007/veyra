@@ -6,6 +6,7 @@ on:
       - .github/tide.py
       - .github/workflows/tide.yml
       - .github/workflows/merge.yml
+      - .github/workflows/test.yml
       - .github/workflows/queue-check.yml
 permissions:
   contents: read
@@ -14,6 +15,7 @@ permissions:
   statuses: read
 jobs:
   dry-run:
+    name: Queue Preview
     if: github.repository == 'moitrasayan007/veyra'
     runs-on: ubuntu-24.04
     timeout-minutes: 5

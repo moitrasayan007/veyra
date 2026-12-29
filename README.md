@@ -2,7 +2,7 @@
 
 **A programming language for machine learning, created by [Sayan Kumar Moitra](https://github.com/moitrasayan007).**
 
-[![Tests](https://github.com/moitrasayan007/veyra/actions/workflows/test.yml/badge.svg)](https://github.com/moitrasayan007/veyra/actions/workflows/test.yml)
+[![Veyra CI](https://github.com/moitrasayan007/veyra/actions/workflows/test.yml/badge.svg)](https://github.com/moitrasayan007/veyra/actions/workflows/test.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue)](LICENSE)
 
 Write a loss as an ordinary expression. Declare the weights with `param`. Use `step` to differentiate the loss and update every connected parameter together.

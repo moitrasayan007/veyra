@@ -1,4 +1,4 @@
-name: Tests
+name: Veyra CI
 on:
   push:
     branches: [main]
@@ -9,11 +9,18 @@ permissions:
   contents: read
 
 jobs:
-  test:
+  verify:
+    name: ${{ matrix.focus }} · Python ${{ matrix.python }}
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.9", "3.12", "3.13"]
+        include:
+          - python: "3.9"
+            focus: Compatibility
+          - python: "3.12"
+            focus: Train & Generate
+          - python: "3.13"
+            focus: Interpreter
     runs-on: ubuntu-24.04 # Python 3.9 is unavailable on Ubuntu 26.04
     timeout-minutes: 10
     env:
