@@ -1,0 +1,54 @@
+name: Merge queue
+on:
+  workflow_run:
+    workflows: [Tests, Review signal]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Only report eligibility
+        type: boolean
+        default: true
+  schedule:
+    - cron: '17,47 * * * *'
+
+permissions: {}
+concurrency:
+  group: veyra-main-merge
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    if: >-
+      github.repository == 'moitrasayan007/veyra' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        (github.event.workflow_run.event == 'pull_request' ||
+         github.event.workflow_run.event == 'pull_request_review')))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: read
+      checks: read
+      statuses: read
+    steps:
+      # Only the trusted controller from the default branch is read.
+      # Never check out the PR or consume its caches, outputs or artifacts.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+          sparse-checkout: .github/merge_queue.py
+          sparse-checkout-cone-mode: false
+      - name: Check approvals, hold labels and required CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = true ]; then
+            python3 -I .github/merge_queue.py
+          else
+            python3 -I .github/merge_queue.py --apply
+          fi

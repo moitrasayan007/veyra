@@ -1,0 +1,16 @@
+name: Review signal
+on:
+  pull_request_review:
+    types: [submitted]
+  pull_request:
+    types: [unlabeled, ready_for_review]
+
+permissions: {}
+
+jobs:
+  notify:
+    if: github.event_name == 'pull_request' || github.event.review.state == 'approved'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: echo "Request a fresh merge eligibility check."

@@ -75,3 +75,17 @@ Describe the problem, include a before-and-after example when behavior changes, 
 Issues, pull requests and commits in public forks are visible to everyone. Use redacted paths and small, shareable inputs. Keep credentials, private corpora and sensitive vulnerability details out of these channels. Contact a maintainer privately about a sensitive issue.
 
 Veyra uses the [Apache License 2.0](LICENSE). Contribute work you have the right to share under that license and retain applicable third-party notices.
+
+## Review and merge
+
+The [Tests workflow](.github/workflows/test.yml) runs the full suite and CLI checks on Python 3.9, 3.12 and 3.13. The 3.12 job also trains and samples the character model. GitHub may ask a maintainer to inspect a first-time contributor's changes and approve the run. Approving the run is separate from approving the code.
+
+The [merge controller](.github/merge_queue.py) follows a policy inspired by [Istio's Tide configuration](https://github.com/istio/test-infra/blob/master/prow/aws/config.yaml). It runs on GitHub Actions. A normal contributor PR into `main` qualifies when it meets all of these conditions.
+
+- It is ready for review and has an approving GitHub review from a maintainer with write access. A comment saying LGTM is insufficient. New changes can invalidate the approval.
+- All three GitHub Actions tests succeeded for the current head. The branch is up to date, mergeable and free of unresolved review conversations.
+- It has none of the following labels. `do-not-merge`, `do-not-merge/hold`, `do-not-merge/work-in-progress`. Add a hold before approving to pause a change. Remove the label to resume.
+
+The queue checks after tests, approval signals and hold removal. It also retries at minutes 17 and 47 of each hour. Each run squash-merges at most one PR, choosing the oldest eligible one. If another change lands first, use **Update branch**, wait for fresh tests and check the review status. The controller never writes to contributor branches.
+
+Use [Merge queue](https://github.com/moitrasayan007/veyra/actions/workflows/merge.yml) to inspect decisions or run a manual dry run. Maintainers can also run `python3 -I .github/merge_queue.py` with an authenticated GitHub CLI. The privileged job reads the controller only from the trusted main branch. It never runs PR code, approves reviews or overrides protections. The hold labels govern the controller only. Leave GitHub's separate auto-merge button off for queued PRs to avoid a second merge path. Repository administrators retain their manual override for exceptional maintenance.
