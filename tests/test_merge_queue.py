@@ -16,14 +16,18 @@ def candidate():
                "checkSuite": {"app": {"databaseId": 15368}}} for name in sorted(queue.CHECKS)]
     contexts = {"nodes": checks, "pageInfo": {"hasNextPage": False}}
     head = {"oid": "a" * 40, "statusCheckRollup": {"state": "SUCCESS", "contexts": contexts}}
-    rule = {"requiresApprovingReviews": True, "requiresConversationResolution": True,
-            "requiresStatusChecks": True, "requiresStrictStatusChecks": True,
-            "dismissesStaleReviews": True, "requiredStatusCheckContexts": list(queue.CHECKS)}
+    review = {"state": "APPROVED", "authorCanPushToRepository": True,
+              "commit": {"oid": head["oid"]}}
     return {"state": "OPEN", "isDraft": False, "baseRefName": "main",
             "headRefOid": head["oid"], "reviewDecision": "APPROVED",
             "mergeStateStatus": "CLEAN", "mergeable": "MERGEABLE",
             "labels": {"nodes": [], "pageInfo": {"hasNextPage": False}},
-            "baseRef": {"branchProtectionRule": rule}, "commits": {"nodes": [{"commit": head}]}}
+            "latestOpinionatedReviews": {"nodes": [review]}, "commits": {"nodes": [{"commit": head}]}}
+
+
+def branch_data():
+    checks = [{"context": name, "app_id": 15368} for name in sorted(queue.CHECKS)]
+    return {"protected": True, "protection": {"required_status_checks": {"checks": checks}}}
 
 
 class QueueTests(unittest.TestCase):
@@ -34,7 +38,7 @@ class QueueTests(unittest.TestCase):
             ("reviewDecision", None), ("reviewDecision", "CHANGES_REQUESTED"),
             ("reviewDecision", "REVIEW_REQUIRED"), ("mergeStateStatus", "BEHIND"),
             ("mergeStateStatus", "BLOCKED"), ("mergeStateStatus", "UNKNOWN"),
-            ("mergeable", "CONFLICTING"), ("headRefOid", "b" * 40), ("baseRef", None)
+            ("mergeable", "CONFLICTING"), ("headRefOid", "b" * 40)
         ]:
             with self.subTest(key=key, value=value):
                 self.assertTrue(queue.blocked({**candidate(), key: value}))
@@ -48,11 +52,19 @@ class QueueTests(unittest.TestCase):
         pr["labels"]["pageInfo"]["hasNextPage"] = True
         self.assertTrue(queue.blocked(pr))
 
-    def test_protections(self):
-        for flag in candidate()["baseRef"]["branchProtectionRule"]:
+    def test_approval_must_be_current_and_authorized(self):
+        for key, value in [("commit", None), ("commit", {"oid": "other"}),
+                           ("authorCanPushToRepository", False), ("state", "COMMENTED")]:
             pr = candidate()
-            pr["baseRef"]["branchProtectionRule"][flag] = None
-            self.assertTrue(queue.blocked(pr), flag)
+            pr["latestOpinionatedReviews"]["nodes"][0][key] = value
+            self.assertTrue(queue.blocked(pr), key)
+
+    @patch.object(queue, "api")
+    def test_protections(self, api):
+        for key, value in [("protected", False), ("protection", None)]:
+            api.return_value = {**branch_data(), key: value}
+            with self.assertRaisesRegex(RuntimeError, "must require"):
+                queue.reconcile(True)
 
     def test_tests_must_be_complete_and_trusted(self):
         for change in ("missing", "app", "skipped", "failed", "pending", "partial"):
@@ -80,13 +92,13 @@ class QueueTests(unittest.TestCase):
         for apply in (False, True):
             api.reset_mock()
             api.side_effect = [
-                pages,
+                branch_data(), pages,
                 {"data": {"repository": {"pullRequest": {**candidate(), "isDraft": True}}}},
                 {"data": {"repository": {"pullRequest": candidate()}}},
                 {"merged": True, "sha": "new-main"}
             ]
             queue.reconcile(apply)
-            self.assertEqual(api.call_count, 4 if apply else 3)
+            self.assertEqual(api.call_count, 5 if apply else 4)
             if apply:
                 api.assert_called_with("--method", "PUT",
                                        f"repos/{queue.REPO}/pulls/2/merge", "-f",

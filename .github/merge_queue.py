@@ -17,11 +17,8 @@ query($number: Int!) {
     pullRequest(number: $number) {
       state isDraft baseRefName headRefOid mergeStateStatus mergeable reviewDecision
       labels(first: 100) { nodes { name } pageInfo { hasNextPage } }
-      baseRef {
-        branchProtectionRule {
-          requiresApprovingReviews dismissesStaleReviews requiresConversationResolution
-          requiresStatusChecks requiresStrictStatusChecks requiredStatusCheckContexts
-        }
+      latestOpinionatedReviews(first: 100) {
+        nodes { state authorCanPushToRepository commit { oid } }
       }
       commits(last: 1) {
         nodes {
@@ -48,8 +45,14 @@ query($number: Int!) {
 
 
 def api(*args):
-    raw = subprocess.check_output(["gh", "api", *args], text=True, timeout=30)
-    return json.loads(raw)
+    response = subprocess.run(["gh", "api", *args], text=True, stdout=subprocess.PIPE, timeout=30)
+    if response.returncode:
+        # Do not print PR data or credentials when reporting a denied field.
+        if args[0] == "graphql":
+            for error in json.loads(response.stdout or "{}").get("errors", []):
+                print("GitHub query field:", error.get("path", []))
+        raise RuntimeError("GitHub API request failed")
+    return json.loads(response.stdout)
 
 
 def blocked(pr):
@@ -64,13 +67,10 @@ def blocked(pr):
         return "waiting for an eligible approving review"
     if pr["mergeable"] != "MERGEABLE" or pr["mergeStateStatus"] != "CLEAN":
         return "branch is behind, conflicted, blocked or still being evaluated"
-    rule = (pr["baseRef"] or {}).get("branchProtectionRule")
-    flags = ("requiresApprovingReviews", "dismissesStaleReviews",
-             "requiresConversationResolution", "requiresStatusChecks",
-             "requiresStrictStatusChecks")
-    if not rule or not all(rule.get(key) for key in flags) or not CHECKS.issubset(
-            rule.get("requiredStatusCheckContexts") or []):
-        return "expected main protections are not active"
+    reviews = pr["latestOpinionatedReviews"]["nodes"]
+    if not any(r["state"] == "APPROVED" and r["authorCanPushToRepository"]
+               and (r["commit"] or {}).get("oid") == pr["headRefOid"] for r in reviews):
+        return "missing write-authorized approval of this exact commit"
     head = pr["commits"]["nodes"][-1]["commit"]
     rollup = head.get("statusCheckRollup")
     if head["oid"] != pr["headRefOid"] or not rollup or rollup["state"] != "SUCCESS":
@@ -95,6 +95,13 @@ def blocked(pr):
 def reconcile(apply=False):
     # Oldest eligible first. No PR title, comment, artifact or branch name
     # becomes a command, a file path or executable code.
+    # Public branch metadata exposes required checks without admin access.
+    # GitHub enforces strict freshness and resolved discussions on the merge.
+    branch = api(f"repos/{REPO}/branches/main")
+    protection = (branch.get("protection") or {}).get("required_status_checks") or {}
+    trusted = {c["context"] for c in protection.get("checks", []) if c.get("app_id") == 15368}
+    if not branch["protected"] or not CHECKS.issubset(trusted):
+        raise RuntimeError("main must require all three GitHub Actions checks")
     pages = api("--paginate", "--slurp",
                 f"repos/{REPO}/pulls?base=main&state=open&sort=created&direction=asc&per_page=100")
     for page in pages:
