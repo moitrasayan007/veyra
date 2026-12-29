@@ -1,0 +1,44 @@
+name: Tide status
+on:
+  workflow_run:
+    workflows: [Tests, Review signal, Merge queue]
+    types: [requested, completed]
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions: {}
+concurrency:
+  group: veyra-tide-status
+  cancel-in-progress: false
+
+jobs:
+  report:
+    if: >-
+      github.repository == 'moitrasayan007/veyra' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       github.event.workflow_run.event == 'pull_request' ||
+       github.event.workflow_run.event == 'pull_request_review' ||
+       (github.event.workflow_run.name == 'Merge queue' && github.event.action == 'completed'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+      checks: write
+    steps:
+      # Only trusted code on main. Never consume PR code, caches or artifacts.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+          sparse-checkout: |
+            .github/merge_queue.py
+            .github/tide.py
+          sparse-checkout-cone-mode: false
+      - name: Publish Tide on each open PR head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I .github/tide.py --publish
