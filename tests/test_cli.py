@@ -26,6 +26,16 @@ class CommandTests(unittest.TestCase):
         self.assertIn("division by zero", cmd.stderr)
         self.assertNotIn("Traceback", cmd.stderr)
 
+    def test_diagnostic_caret_after_tab(self):
+        source = "print(12\t/ 0)"
+        cmd = invoke("-e", source)
+        self.assertEqual(cmd.returncode, 1)
+        lines = cmd.stderr.splitlines()
+        self.assertIn("<eval>:1:10", lines[0])
+        self.assertNotIn("\t", lines[1])
+        self.assertIn("print(12    / 0)", lines[1])
+        self.assertEqual(lines[1].index("/"), lines[2].index("^"))
+
     def test_cli_checkpoint_round_trip_and_failure(self):
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / "model.json"
